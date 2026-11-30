@@ -1,57 +1,56 @@
 """
 Vilniaus koncertų ir sporto rūmai – kūrybinių studijų tribūna.
 Preliminari vidaus laiptų IŠKLOTINĖ (vaizdas iš arenos), M 1:100, lapas A1.
+Struktūra atkartoja koncepcinę vizualizaciją (foto 1): 6 stikliniai nameliai
+(3 apačioje, 3 viršuje), 6 laiptų trasos, laiptuotos darbo / poilsio terasos.
 
 Brėžinys braižomas modelio erdvėje 1:1 (vienetai – mm).
 Rėmelis ir spaudas modelyje padidinti 100 kartų (A1 841×594 mm -> 84100×59400),
-todėl spausdinant / maketuojant 1:100 gaunamas A1 lapas.
+todėl spausdinant 1:100 gaunamas A1 lapas.
 
 Paleidimas:  python3 generuoti_isklotine.py
-Rezultatas:  VKSR_laiptu_isklotine_prelim.dxf (+ PNG/PDF peržiūra)
+Rezultatas:  VKSR_laiptu_isklotine_prelim.dxf
 """
-import math
 import ezdxf
 from ezdxf.enums import TextEntityAlignment
 
 # ---------------------------------------------------------------- parametrai
 W = 48000                 # tribūnos plotis išilgai arenos
 LV_ARENA = 0
-LV_T1 = 1200              # I terasa  – L studijos
-LV_T2 = 5400              # II terasa – M studijos
-LV_T3 = 9600              # III terasa – S (2 aukštų) studijos
-LV_TOP = 16200            # viršutinis koridorius / fojė
+# terasų lygiai (kaip foto: apatinė namelių eilė, 3 darbo terasos, viršutinė namelių eilė)
+TIERS = [1200, 4400, 7600, 10400, 13000]
+LV_TOP = TIERS[-1]        # viršutinė terasa / koridorius su įėjimais iš fojė
 LV_ROOF = 19350           # stogo konstrukcijų apačia (≈129 mm maketo × 150)
-SLAB = 300                # terasos plokštės briauna
-STAIR_W = 1500
-STAIRS_X = [1000, 15500, 31000, 45500]   # laiptų trasų kairiosios briaunos
+SLAB = 300
+
+# laiptų trasos (perpendikuliarios arenai; foto perspektyvoje šoninės atrodo įstrižos)
+# (x kairė briauna, plotis)
+STAIRS = [(600, 1500), (4000, 2500), (17000, 1500), (21000, 1500), (32000, 1500), (45900, 1500)]
+# pakopų skaičius kiekvienam aukščių intervalui
+RISERS = {(0, 1200): 7, (1200, 4400): 18, (4400, 7600): 18, (7600, 10400): 16, (10400, 13000): 15}
 
 STUDIO = {  # plotis, aukštis, aukštų sk.
     "L": (5000, 3200, 1),
     "M": (4000, 3200, 1),
     "S": (3000, 6400, 2),
 }
-AREA = {"L": "25 m²", "M": "16 m²", "S": "2×9 m²"}
+AREA = {"L": "5000×5000 · 25 m²", "M": "4000×4000 · 16 m²", "S": "3000×3000 · 2×9 m²"}
 
-# studijų išdėstymas: (tipas, x)
-T1_STUDIOS = [("L", 2500), ("L", 10500),
-              ("L", 17000), ("L", 26000),
-              ("L", 32500), ("L", 40500)]
-T2_STUDIOS = [("M", 2500), ("M", 11500),
-              ("M", 17500), ("M", 22000), ("M", 26500),
-              ("M", 32500), ("M", 41500)]
-T3_STUDIOS = [("S", 2500), ("S", 6000), ("S", 12500),
-              ("S", 17500), ("S", 27500),
-              ("S", 32500), ("S", 39000), ("S", 42500)]
-# poilsio zonos: (x0, x1, lygis, tipas)
+# 6 nameliai – vietos pagal foto 1: (žyma, tipas, x, lygis)
+STUDIOS = [
+    ("L-01", "L", 7500, 1200),    # apačia kairė
+    ("M-01", "M", 26500, 1200),   # apačia centras
+    ("S-01", "S", 38000, 1200),   # apačia dešinė (2 aukštų)
+    ("L-02", "L", 11000, 13000),  # viršus kairė
+    ("M-02", "M", 24500, 13000),  # viršus centras
+    ("M-03", "M", 35000, 13000),  # viršus dešinė
+]
+# poilsio zonos (kitur terasose – bendro darbo stalai, kaip foto)
 REST = [
-    (7500, 10500, LV_T1, "sofa"),
-    (22000, 26000, LV_T1, "apvali"),
-    (37500, 40500, LV_T1, "sofa"),
-    (6500, 11500, LV_T2, "apvali"),
-    (36500, 41500, LV_T2, "apvali"),
-    (9000, 12500, LV_T3, "sofa"),
-    (20500, 27500, LV_T3, "apvali"),
-    (35500, 39000, LV_T3, "sofa"),
+    (1200, 13000, 16800, "sofa"),
+    (4400, 7000, 12000, "sofa"),
+    (7600, 23000, 31500, "apvali"),
+    (10400, 38500, 45500, "sofa"),
 ]
 
 # ---------------------------------------------------------------- dokumentas
@@ -168,7 +167,7 @@ def level_mark(x, y, label, side="L", note=None):
 
 
 # ---------------------------------------------------------------- elementai
-def stair_run(x, y0, y1, n_risers, label_side=None):
+def stair_run(x, y0, y1, n_risers, STAIR_W=1500):
     """Laiptai žiūrint frontaliai – kiekviena pakopa matoma kaip juosta."""
     h = (y1 - y0) / n_risers
     for i in range(n_risers + 1):
@@ -240,7 +239,7 @@ def studio(kind, x, y, idx):
                 mx = x + t + i * (w - 2 * t) / nx
                 line((mx, inner_y0), (mx, inner_y1), "A-STIKLAS")
         # šviestuvas – žiedas (kaip foto)
-        lamp_y = fy + fh - 600
+        lamp_y = fy + fh - 1100
         msp.add_ellipse((x + w / 2, lamp_y), major_axis=(min(700, w / 5), 0), ratio=0.18,
                         dxfattribs={"layer": "A-INTERJERAS"})
         line((x + w / 2, lamp_y), (x + w / 2, fy + fh - (t if f == floors - 1 else 100)),
@@ -256,10 +255,11 @@ def studio(kind, x, y, idx):
         pts.append((sx0 + steps * run, sy0 + steps * rise))
         msp.add_lwpolyline(pts, dxfattribs={"layer": "A-INTERJERAS"})
     # žymėjimas
-    tag = f"{kind}-{idx:02d}"
-    rect(x + w / 2 - 550, y + h + 120, 1100, 360, "A-TEKSTAS")
-    text(tag, x + w / 2, y + h + 300, 220, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
-    text(AREA[kind], x + w / 2, y + h - 380, 160, "A-TEKSTAS")
+    tag = idx
+    ty = y + h - 330
+    rect(x + w / 2 - 550, ty - 180, 1100, 360, "A-TEKSTAS")
+    text(tag, x + w / 2, ty, 220, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
+    text(AREA[kind], x + w / 2, ty - 400, 160, "A-TEKSTAS")
 
 
 def sofa(x0, x1, y):
@@ -347,183 +347,248 @@ def railing(x0, x1, y):
         k += 1500
 
 
+
+
+def desk_row(x0, x1, y):
+    """Bendro darbo stalų eilė (kaip foto): stalai su kompiuteriais ir kėdėmis."""
+    mod = 1800
+    n = int((x1 - x0) // mod)
+    if n < 1:
+        return
+    off = x0 + ((x1 - x0) - n * mod) / 2
+    for i in range(n):
+        tx = off + i * mod + 150
+        tw = mod - 300
+        rect(tx, y + 720, tw, 40, "A-POILSIS")                       # stalviršis
+        line((tx + 60, y), (tx + 60, y + 720), "A-POILSIS")
+        line((tx + tw - 60, y), (tx + tw - 60, y + 720), "A-POILSIS")
+        # nešiojamas kompiuteris
+        msp.add_lwpolyline([(tx + tw / 2 - 180, y + 760), (tx + tw / 2 - 150, y + 990),
+                            (tx + tw / 2 + 150, y + 990), (tx + tw / 2 + 180, y + 760)],
+                           dxfattribs={"layer": "A-INTERJERAS"})
+        # kėdės
+        for cx in (tx + tw * 0.25, tx + tw * 0.75):
+            msp.add_lwpolyline([(cx - 220, y), (cx - 200, y + 450), (cx + 200, y + 450),
+                                (cx + 220, y)], dxfattribs={"layer": "A-POILSIS"})
+            rect(cx - 200, y + 450, 400, 450, "A-POILSIS")
+    # stalinis šviestuvas virš eilės
+    line((x0 + 200, y + 2300), (x1 - 200, y + 2300), "A-INTERJERAS")
+
+
+def spans(x0, x1, cuts):
+    """Atkarpa [x0,x1] be iškirpimų."""
+    res = [(x0, x1)]
+    for a, b in cuts:
+        nxt = []
+        for s, e in res:
+            if b <= s or a >= e:
+                nxt.append((s, e))
+            else:
+                if a > s:
+                    nxt.append((s, a))
+                if b < e:
+                    nxt.append((b, e))
+        res = nxt
+    return [(s, e) for s, e in res if e - s > 1]
+
+
+stair_cuts = [(x, x + w) for x, w in STAIRS]
+
 # ---------------------------------------------------------------- BRAIŽYMAS
 # arenos grindys
 line((-3000, LV_ARENA), (W + 3000, LV_ARENA), "A-GRINDYS")
 hatch_rect(-3000, -400, W + 6000, 400, "ANSI31", 60)
 line((-3000, -400), (W + 3000, -400), "A-KONTURAS")
 
-# galinės sienos (tribūnos ribos)
-for xe, sgn in ((0, -1), (W, 1)):
-    rect(xe if sgn > 0 else xe - 600, 0, 600, LV_ROOF, "A-KONTURAS")
-    hatch_rect(xe if sgn > 0 else xe - 600, 0, 600, LV_ROOF, "ANSI31", 60)
+# galinės (šoninės) sienos su akustinėmis plokštėmis (kaip foto)
+for xe in (-600, W):
+    rect(xe, 0, 600, LV_ROOF, "A-KONTURAS")
+    hatch_rect(xe, 0, 600, LV_ROOF, "ANSI31", 60)
 
-# stogo konstrukcijų apačia (nematoma)
+# galinė siena viršutinėje terasoje ir stogas
 line((0, LV_ROOF), (W, LV_ROOF), "A-NEMATOMA")
 text("STOGO KONSTRUKCIJŲ APAČIA (esama, tikslinti)", W / 2, LV_ROOF + 200, 180,
      "A-TEKSTAS", "BOTTOM_CENTER")
+k = 0
+while k < W:  # akustinės plokštės galinėje sienoje
+    rect(k + 100, LV_TOP + 3600, 2800, 1500, "A-UZPILDAS")
+    k += 3000
 
-# terasų plokštės (pertraukiamos ties laiptais)
-def terrace_band(y, with_planter=True, with_rail=True):
-    edges = [0]
-    for sx in STAIRS_X:
-        edges += [sx, sx + STAIR_W]
-    edges.append(W)
-    segs = [(edges[i], edges[i + 1]) for i in range(0, len(edges), 2)]
-    for a, b in segs:
-        rect(a, y - SLAB, b - a, SLAB, "A-TERASOS")
-        hatch_rect(a, y - SLAB, b - a, SLAB, "ANSI31", 25)
-        if with_rail:
-            railing(a + 150, b - 150, y)
-    return segs
+# studijų x ribos kiekviename lygyje (S užima du lygius)
+def studio_cuts(level):
+    c = []
+    for tag, kind, x, lv in STUDIOS:
+        w, h, _ = STUDIO[kind]
+        if lv == level:
+            c.append((x, x + w))
+    return c
 
+def s_through(level):
+    """Dviaukščiai nameliai, kertantys aukštesnę terasą."""
+    c = []
+    for tag, kind, x, lv in STUDIOS:
+        w, h, _ = STUDIO[kind]
+        if lv < level < lv + h:
+            c.append((x, x + w))
+    return c
 
-# I terasa – podiumas iš arenos (atraminė sienelė + augalai)
-segs_t1 = terrace_band(LV_T1, with_rail=False)
-for a, b in segs_t1:
-    rect(a, 0, b - a, LV_T1 - SLAB, "A-TERASOS")
-    hatch_rect(a, 0, b - a, LV_T1 - SLAB, "AR-CONC", 2)
-    planter_strip(a + 200, b - 200, LV_T1)
-terrace_band(LV_T2)
-terrace_band(LV_T3)
-# viršutinis koridorius
-segs_top = terrace_band(LV_TOP)
+# podiumas iki I terasos
+for a, b in spans(0, W, stair_cuts):
+    rect(a, 0, b - a, TIERS[0] - SLAB, "A-TERASOS")
+    hatch_rect(a, 0, b - a, TIERS[0] - SLAB, "AR-CONC", 2)
+
+for lv in TIERS:
+    # plokštės briauna
+    for a, b in spans(0, W, stair_cuts + s_through(lv)):
+        rect(a, lv - SLAB, b - a, SLAB, "A-TERASOS")
+        hatch_rect(a, lv - SLAB, b - a, SLAB, "ANSI31", 25)
+    # atviros terasos dalys (be laiptų ir namelių)
+    free = spans(0, W, stair_cuts + studio_cuts(lv) + s_through(lv))
+    rest_here = [(x0, x1, t) for l, x0, x1, t in REST if l == lv]
+    for a, b in free:
+        if lv != TIERS[0]:
+            railing(a + 100, b - 100, lv)
+        planter_strip(a + 150, b - 150, lv) if lv == TIERS[0] else None
+        work = spans(a, b, [(x0, x1) for x0, x1, _ in rest_here])
+        for c, d in work:
+            if d - c >= 1600:
+                if d - c > 2600:
+                    plant(c + 450, lv, big=True)
+                    desk_row(c + 900, d - 300, lv)
+                else:
+                    desk_row(c + 100, d - 100, lv)
+            elif d - c >= 900:
+                plant((c + d) / 2, lv)
+    for x0, x1, t in rest_here:
+        if t == "sofa":
+            sofa(x0, x1, lv)
+            text("POILSIO ZONA", (x0 + x1) / 2, lv + 2400, 170, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
+        else:
+            round_sofa(x0, x1, lv)
 
 # laiptai
-risers = [(LV_ARENA, LV_T1, 7), (LV_T1, LV_T2, 24), (LV_T2, LV_T3, 24), (LV_T3, LV_TOP, 38)]
-for sx in STAIRS_X:
-    for y0, y1, n in risers:
-        stair_run(sx, y0, y1, n)
-    # laiptų aikštelės terasų lygiuose
-    for lv in (LV_T1, LV_T2, LV_T3, LV_TOP):
-        line((sx, lv), (sx + STAIR_W, lv), "A-TERASOS", lineweight=50)
+levels = [LV_ARENA] + TIERS
+for sx, sw in STAIRS:
+    for y0, y1 in zip(levels, levels[1:]):
+        stair_run(sx, y0, y1, RISERS[(y0, y1)], sw)
+    for lv in TIERS:
+        line((sx, lv), (sx + sw, lv), "A-TERASOS", lineweight=50)
 
-# laiptų žymėjimas
-for i, sx in enumerate(STAIRS_X, 1):
-    text(f"LT-{i}", sx + STAIR_W / 2, LV_TOP + 3000, 220, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
-    msp.add_circle((sx + STAIR_W / 2, LV_TOP + 3000), 380, dxfattribs={"layer": "A-TEKSTAS"})
+for i, (sx, sw) in enumerate(STAIRS, 1):
+    cx = sx + sw / 2
+    msp.add_circle((cx, LV_ROOF - 1200), 380, dxfattribs={"layer": "A-TEKSTAS"})
+    text(f"LT-{i}", cx, LV_ROOF - 1200, 220, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
+    line((cx, LV_ROOF - 1580), (cx, LV_TOP + 2600), "A-NEMATOMA")
 
-# įėjimai iš fojė (viršutiniame koridoriuje, ties laiptų trasomis)
-for sx in STAIRS_X:
-    dx = sx + STAIR_W / 2 - 900
+# įėjimai iš fojė viršutinėje terasoje (galinėje sienoje ties laiptų trasomis)
+for sx, sw in STAIRS:
+    dx = sx + sw / 2 - 900
     rect(dx, LV_TOP, 1800, 2400, "A-DURYS")
     line((dx + 900, LV_TOP), (dx + 900, LV_TOP + 2400), "A-DURYS")
-    for k in (dx + 780, dx + 1020):
-        line((k, LV_TOP + 950), (k, LV_TOP + 1250), "A-DURYS")
-    # įėjimo rodyklė
-    msp.add_lwpolyline([(dx - 250, LV_TOP + 2650), (dx + 2050, LV_TOP + 2650)],
-                       dxfattribs={"layer": "A-ZYMOS"})
-text("ĮĖJIMAS IŠ FOJĖ", STAIRS_X[1] + STAIR_W / 2 + 4300, LV_TOP + 1200, 220, "A-TEKSTAS",
-     "MIDDLE_LEFT", "LT_B")
-text("ĮĖJIMAS IŠ FOJĖ", STAIRS_X[2] - 2800, LV_TOP + 1200, 220, "A-TEKSTAS",
-     "MIDDLE_RIGHT", "LT_B")
-# galinė siena viršuje
-line((0, LV_TOP + 2400), (W, LV_TOP + 2400), "A-NEMATOMA")
+    for kx in (dx + 780, dx + 1020):
+        line((kx, LV_TOP + 950), (kx, LV_TOP + 1250), "A-DURYS")
+    rect(dx + 500, LV_TOP + 2500, 800, 250, "A-DURYS")   # išėjimo ženklas
+text("ĮĖJIMAS IŠ FOJĖ", 19750, LV_TOP + 1200, 220, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
+text("(galinėje sienoje,", 19750, LV_TOP + 800, 150, "A-TEKSTAS")
+text("ties kiekviena laiptų trasa)", 19750, LV_TOP + 550, 150, "A-TEKSTAS")
 
-# įėjimai iš arenos (ties laiptų pradžia)
-for sx in STAIRS_X:
-    cx = sx + STAIR_W / 2
+# įėjimai iš arenos
+for sx, sw in STAIRS:
+    cx = sx + sw / 2
     msp.add_lwpolyline([(cx - 120, -1000), (cx, -700), (cx + 120, -1000)],
                        dxfattribs={"layer": "A-ZYMOS"})
     line((cx, -1700), (cx, -700), "A-ZYMOS")
 text("ĮĖJIMAI IŠ ARENOS (laiptų pradžia, ±0.000)", W / 2, -1300, 200, "A-TEKSTAS",
      "MIDDLE_CENTER", "LT_B")
 
-# studijos
-for i, (k, x) in enumerate(T1_STUDIOS, 1):
-    studio(k, x, LV_T1, i)
-for i, (k, x) in enumerate(T2_STUDIOS, 1):
-    studio(k, x, LV_T2, i)
-for i, (k, x) in enumerate(T3_STUDIOS, 1):
-    studio(k, x, LV_T3, i)
+# nameliai
+for tag, kind, x, lv in STUDIOS:
+    studio(kind, x, lv, tag)
+    w, h, _ = STUDIO[kind]
+    if lv == LV_TOP:
+        hdim(x, x + w, lv + h + 700, lv + h)
 
-# poilsio zonos
-for x0, x1, lv, typ in REST:
-    if typ == "sofa":
-        sofa(x0, x1, lv)
-        text("POILSIO ZONA", (x0 + x1) / 2, lv + 2400, 160, "A-TEKSTAS")
-    else:
-        round_sofa(x0, x1, lv)
-
-# terasų pavadinimai (kairėje)
-for lv, name in ((LV_T1, "I TERASA – L studijos"), (LV_T2, "II TERASA – M studijos"),
-                 (LV_T3, "III TERASA – S studijos (2 a.)"), (LV_TOP, "VIRŠUTINIS KORIDORIUS")):
-    text(name, -3800, lv + 1600, 180, "A-TEKSTAS", "MIDDLE_RIGHT", "LT_B")
+# terasų pavadinimai
+names = {1200: "I TERASA – nameliai L-01, M-01, S-01",
+         4400: "II TERASA – darbo / poilsio zona",
+         7600: "III TERASA – darbo / poilsio zona",
+         10400: "IV TERASA – darbo / poilsio zona",
+         13000: "V TERASA – nameliai L-02, M-02, M-03"}
+for lv, n in names.items():
+    text(n, -3800, lv + 1400, 170, "A-TEKSTAS", "MIDDLE_RIGHT", "LT_B")
 
 # aukščio žymos
-for lv, lab in ((LV_ARENA, "±0.000"), (LV_T1, "+1.200"), (LV_T2, "+5.400"),
-                (LV_T3, "+9.600"), (LV_T3 + 3200, "+12.800"), (LV_TOP, "+16.200"),
-                (LV_ROOF, "+19.350")):
+marks = [(0, "±0.000")] + [(lv, f"+{lv/1000:.3f}") for lv in TIERS] + \
+        [(16200, "+16.200"), (LV_ROOF, "+19.350")]
+for lv, lab in marks:
     level_mark(-700, lv, lab, "L")
     level_mark(W + 700, lv, lab, "R")
 
 # ---------------------------------------------------------------- matmenys
-# horizontalios grandinės
 chain = [0]
-for sx in STAIRS_X:
-    chain += [sx, sx + STAIR_W]
+for sx, sw in STAIRS:
+    chain += [sx, sx + sw]
 chain.append(W)
 for a, b in zip(chain, chain[1:]):
     hdim(a, b, -2600, 0)
 hdim(0, W, -3700, 0)
-# vertikalūs matmenys dešinėje
-lvls = [LV_ARENA, LV_T1, LV_T2, LV_T3, LV_TOP, LV_ROOF]
-for a, b in zip(lvls, lvls[1:]):
+lv_chain = [0] + TIERS + [16200, LV_ROOF]
+for a, b in zip(lv_chain, lv_chain[1:]):
     vdim(a, b, W + 4200, W + 600)
-vdim(LV_ARENA, LV_TOP, W + 5400, W + 600)
-# studijų pločiai
-hdim(T1_STUDIOS[2][1], T1_STUDIOS[2][1] + 5000, LV_T1 + 3200 + 900, LV_T1 + 3200)
-hdim(T2_STUDIOS[2][1], T2_STUDIOS[2][1] + 4000, LV_T2 + 3200 + 900, LV_T2 + 3200)
-hdim(T3_STUDIOS[3][1], T3_STUDIOS[3][1] + 3000, LV_T3 + 6400 + 900, LV_T3 + 6400)
-hdim(STAIRS_X[3], STAIRS_X[3] + STAIR_W, LV_T3 + 3000, LV_T3 + 2000)
+vdim(0, LV_TOP, W + 5400, W + 600)
 
-# laiptų parametrai
-mtext("LAIPTŲ TRASOS LT-1…LT-4\\Pplotis 1500 mm\\P"
+mtext("LAIPTŲ TRASOS LT-1…LT-6\\P"
+      "LT-2 plotis 2500 mm, kitų – 1500 mm\\P"
       "±0.000→+1.200: 7 pak. ×171\\P"
-      "+1.200→+5.400: 24 pak. ×175\\P"
-      "+5.400→+9.600: 24 pak. ×175\\P"
-      "+9.600→+16.200: 38 pak. ×174",
+      "+1.200→+4.400: 18 pak. ×178\\P"
+      "+4.400→+7.600: 18 pak. ×178\\P"
+      "+7.600→+10.400: 16 pak. ×175\\P"
+      "+10.400→+13.000: 15 pak. ×173\\P"
+      "Kiekvienoje terasoje – aikštelė",
       46600, -7000, 190, 9000)
 
-# ---------------------------------------------------------------- pavadinimas
 text("IŠKLOTINĖ A–A  (vaizdas iš arenos į tribūną)", W / 2, 24200, 500, "A-TEKSTAS",
      "MIDDLE_CENTER", "LT_B")
 text("M 1:100", W / 2, 23400, 300, "A-TEKSTAS")
 
 # ---------------------------------------------------------------- schema – pjūvis (M 1:200)
-SX, SY = -11000, -22500    # schemos pradžia
-k = 0.5                  # 1:200 lape 1:100
+SX, SY = -11000, -22500
+kk = 0.5
 def P(x, y):
-    return (SX + x * k, SY + y * k)
+    return (SX + x * kk, SY + y * kk)
 
-# esama tribūna (punktyru) – nuo arenos iki ~22 m gylio, +16.2
 msp.add_lwpolyline([P(-2000, 0), P(0, 0), P(22000, 16200), P(26000, 16200)],
                    dxfattribs={"layer": "A-NEMATOMA"})
-# nauji terasų laiptai (pjūvis)
-prof = [(-2000, 0), (0, 0), (0, 1200), (7000, 1200), (7000, 5400), (13000, 5400),
-        (13000, 9600), (22000, 9600), (22000, 16200), (26000, 16200)]
+depths = [6000, 4000, 4000, 3000, 5000]   # terasų gyliai
+prof = [(-2000, 0), (0, 0)]
+d = 0
+for lv, dep in zip(TIERS, depths):
+    prof += [(d, lv), (d + dep, lv)]
+    d += dep
+prof += [(d, LV_TOP + 3200 + 2400), (d + 3000, LV_TOP + 3200 + 2400)]
 msp.add_lwpolyline([P(*p) for p in prof], dxfattribs={"layer": "A-KONTURAS", "lineweight": 50})
-# studijos pjūvyje
-for x0, lv, (w, h) in ((2000, LV_T1, (5000, 3200)), (9000, LV_T2, (4000, 3200)),
-                       (19000, LV_T3, (3000, 6400))):
-    msp.add_lwpolyline([P(x0, lv), P(x0 + w, lv), P(x0 + w, lv + h), P(x0, lv + h)],
-                       close=True, dxfattribs={"layer": "A-STUDIJOS"})
-# laiptų nuolydžio linijos
-for a, b in (((0, 1200), (7000, 5400)), ((7000, 5400), (13000, 9600)),
-             ((13000, 9600), (22000, 16200)), ((-2100, 0), (0, 1200))):
-    line(P(*a), P(*b), "A-LAIPTAI")
-# stogas
+# nameliai pjūvyje
+msp.add_lwpolyline([P(500, 1200), P(5500, 1200), P(5500, 4400), P(500, 4400)], close=True,
+                   dxfattribs={"layer": "A-STUDIJOS"})
+msp.add_lwpolyline([P(17500, 13000), P(21500, 13000), P(21500, 16200), P(17500, 16200)],
+                   close=True, dxfattribs={"layer": "A-STUDIJOS"})
+text("L / M / S", *P(3000, 2800), 180, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
+text("L / M", *P(19500, 14600), 180, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
+# laiptų linija
+pts = [(-2100, 0), (0, 1200)]
+d = 0
+for lv, dep, nlv in zip(TIERS, depths, TIERS[1:]):
+    pts += [(d + dep - 4000 if dep > 4000 else d, lv), (d + dep, nlv)]
+    d += dep
+msp.add_lwpolyline([P(*p) for p in pts], dxfattribs={"layer": "A-LAIPTAI"})
 msp.add_lwpolyline([P(-6000, 19350), P(26000, 22500)], dxfattribs={"layer": "A-NEMATOMA"})
-# žiūrėjimo rodyklė A–A
 for yy in (2500, 14000):
     msp.add_lwpolyline([P(-5500, yy), P(-3000, yy)], dxfattribs={"layer": "A-ZYMOS"})
     msp.add_lwpolyline([P(-3400, yy + 300), P(-3000, yy), P(-3400, yy - 300)],
                        dxfattribs={"layer": "A-ZYMOS"})
     text("A", *P(-6100, yy), 220, "A-ZYMOS", "MIDDLE_CENTER", "LT_B")
-text("L", *P(4500, 2800), 200, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
-text("M", *P(11000, 7000), 200, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
-text("S", *P(20500, 12800), 200, "A-TEKSTAS", "MIDDLE_CENTER", "LT_B")
 text("ARENA", *P(-3000, -900), 160, "A-TEKSTAS")
+text("FOJĖ", *P(24500, 17000), 160, "A-TEKSTAS")
 text("SCHEMA – TRIBŪNOS PJŪVIS  M 1:200", *P(10000, 25000), 260, "A-TEKSTAS",
      "MIDDLE_CENTER", "LT_B")
 text("punktyru – esamas tribūnos nuolydis", *P(10000, 23700), 150, "A-TEKSTAS")
@@ -532,46 +597,43 @@ text("punktyru – esamas tribūnos nuolydis", *P(10000, 23700), 150, "A-TEKSTAS
 FX0, FY0 = -19000, -32000
 FW, FH = 84100, 59400
 rect(FX0, FY0, FW, FH, "A-REMELIS", lineweight=25)
-rect(FX0 + 2000, FY0 + 500, FW - 2500, FH - 1000, "A-REMELIS")   # įrišimo paraštė 20 mm
+rect(FX0 + 2000, FY0 + 500, FW - 2500, FH - 1000, "A-REMELIS")
 
-# pastabos
 notes = (
     "PASTABOS\\P"
-    "1. Brėžinys PRELIMINARUS, skirtas koncepcijai. Visus matmenis tikslinti vietoje "
-    "pagal esamos būklės matavimus.\\P"
-    "2. Pastato matmenys gauti iš maketo pjūvio (bazė 600 mm) priimant mastelį 1:150; "
-    "tribūnos plotis priimtas ≈48 m.\\P"
-    "3. Studijų moduliai: L 5000×5000×3200 (25 m²), M 4000×4000×3200 (16 m²), "
+    "1. Brėžinys PRELIMINARUS, struktūra atkartoja koncepcinę vizualizaciją: 6 stikliniai "
+    "nameliai (3 apatinėje ir 3 viršutinėje terasoje), 6 laiptų trasos, tarpinės terasos – "
+    "bendro darbo ir poilsio zonos su želdiniais.\\P"
+    "2. Pastato matmenys gauti iš maketo pjūvio (bazė 600 mm), priimant mastelį 1:150; "
+    "tribūnos plotis priimtas ≈48 m. Visus matmenis tikslinti vietoje.\\P"
+    "3. Nameliai: L 5000×5000×3200 (25 m²), M 4000×4000×3200 (16 m²), "
     "S 3000×3000×6400, 2 aukštų (2×9 m²).\\P"
     "4. Laiptų pakopa h≈175 mm; turėklai h=900 mm, terasų stikliniai aptvarai h=1100 mm.\\P"
     "5. Prieinamumui numatyti liftą / keltuvą (vieta tikslinama kitame etape).\\P"
-    "6. Gaisrinės saugos evakuacijos keliai ir laiptų plotis tikslinami pagal STR."
+    "6. Evakuacijos keliai ir laiptų plotis tikslinami pagal STR."
 )
 mtext(notes, 9000, -7000, 190, 22000)
 
-# legenda
 LGX, LGY = 33500, -7200
 text("SUTARTINIAI ŽYMĖJIMAI", LGX, LGY, 220, "A-TEKSTAS", "MIDDLE_LEFT", "LT_B")
-leg = [("A-STUDIJOS", "Studijų karkasas"), ("A-STIKLAS", "Įstiklinimas"),
+leg = [("A-STUDIJOS", "Namelių karkasas"), ("A-STIKLAS", "Įstiklinimas"),
        ("A-LAIPTAI", "Laiptai (pakopos)"), ("A-TUREKLAI", "Turėklai, aptvarai"),
-       ("A-POILSIS", "Poilsio zonos baldai"), ("A-AUGALAI", "Želdiniai"),
+       ("A-POILSIS", "Baldai (stalai, sofos)"), ("A-AUGALAI", "Želdiniai"),
        ("A-NEMATOMA", "Nematomi / esami kontūrai")]
 for i, (lay, lab) in enumerate(leg):
     yy = LGY - 700 - i * 550
     line((LGX, yy), (LGX + 1500, yy), lay)
     text(lab, LGX + 1900, yy, 180, "A-TEKSTAS", "MIDDLE_LEFT")
 
-# spaudas (180×55 mm lape)
 TBX, TBY = FX0 + FW - 500 - 18000, FY0 + 500
 TBW, TBH = 18000, 5500
 rect(TBX, TBY, TBW, TBH, "A-SPAUDAS", lineweight=50)
-rows = [TBY + 1100, TBY + 2200, TBY + 3300, TBY + 4400]
-for r in rows:
+for r in (TBY + 1100, TBY + 2200, TBY + 3300, TBY + 4400):
     line((TBX, r), (TBX + TBW, r), "A-SPAUDAS")
 line((TBX + 4000, TBY), (TBX + 4000, TBY + TBH), "A-SPAUDAS")
 line((TBX + 12500, TBY), (TBX + 12500, TBY + 2200), "A-SPAUDAS")
 cells = [
-    (TBY + 4950, "Objektas", "VILNIAUS KONCERTŲ IR SPORTO RŪMAI, Rinktinės g. 1, Vilnius"),
+    (TBY + 4950, "Objektas", "VILNIAUS KONCERTŲ IR SPORTO RŪMAI"),
     (TBY + 3850, "Paskirtis", "Kūrybinių studijų tribūna arenoje"),
     (TBY + 2750, "Brėžinys", "VIDAUS LAIPTŲ IŠKLOTINĖ A–A (preliminari)"),
     (TBY + 1650, "Stadija", "KONCEPCIJA / PRELIMINARUS"),
@@ -579,7 +641,7 @@ cells = [
 ]
 for cy, lab, val in cells:
     text(lab, TBX + 200, cy, 180, "A-SPAUDAS", "MIDDLE_LEFT")
-    text(val, TBX + 4200, cy, 200 if len(val) < 50 else 170, "A-SPAUDAS", "MIDDLE_LEFT", "LT_B")
+    text(val, TBX + 4200, cy, 200, "A-SPAUDAS", "MIDDLE_LEFT", "LT_B")
 text("M 1:100  |  A1", TBX + 12700, TBY + 1650, 180, "A-SPAUDAS", "MIDDLE_LEFT", "LT_B")
 text("2026-11  |  Lapas 1/1", TBX + 12700, TBY + 550, 180, "A-SPAUDAS", "MIDDLE_LEFT")
 
